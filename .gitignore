@@ -1,0 +1,28 @@
+node_modules/
+dist/
+.env
+forge/
+
+# Windows shortcuts (personal local paths)
+*.lnk
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.vscode/settings.json
+.idea/
+*.suo
+*.user
+
+# Test artifacts
+coverage/
+*.lcov
+
+# Build cache
+*.tsbuildinfo
+
+# Forge project outputs (generated into target Godot projects)
+forge.manifest.json
