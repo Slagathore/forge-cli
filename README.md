@@ -1,100 +1,81 @@
 # Forge CLI
 
-> AI-powered development assistant for Godot 4 projects.
+A command line tool that watches a Godot 4 project and uses a language model to write GDScript, scenes, and resources for you. It reads your project layout first, then generates files that fit what is already there. Every write goes through a transaction layer so nothing gets silently clobbered.
 
-Forge is a command-line tool that watches your Godot project, understands its structure, and uses a large language model to generate GDScript, scenes, and resources on demand — all while safely managing writes via atomic transactions and a manifest-based reconciliation system.
+## What it does
 
----
-
-## Features
-
-- **AI code generation** — Describe what you want in plain English; Forge generates GDScript, `.tscn`, and `.tres` files that fit your existing project structure.
-- **Project scanning & manifest** — Forge indexes every GDScript and scene file, tracking hashes so it only re-processes changed content.
-- **Safe file writes** — Every write goes through a transaction layer with atomic file operations and automatic backups, so nothing is ever silently overwritten.
-- **Path security** — A configurable allow/deny list restricts where Forge is permitted to write, preventing it from touching engine internals or sensitive paths.
-- **RAG context** — Forge can optionally index the official Godot documentation and embed your project's own code to give the LLM richer, more accurate context.
-- **Multi-provider AI** — Works with Anthropic Claude (default), any OpenAI-compatible endpoint (Ollama, Moonshot, LM Studio, etc.), and can be mocked for testing.
-- **File watcher** — `forge watch` keeps the manifest live, automatically syncing as you add, edit, or delete files in your Godot project.
-- **Queue & concurrency control** — All AI requests flow through a rate-limited p-queue so you never slam the API during large batch operations.
-
----
+- Generate code from a plain English prompt. Forge writes GDScript, `.tscn`, and `.tres` files that match your existing structure.
+- Index the project into a manifest. It hashes every GDScript and scene file so it only reprocesses what actually changed.
+- Write safely. Files are written to a temp path and renamed into place, with backups, inside a transaction that can roll back.
+- Restrict where it can write. A configurable allow and deny list keeps it away from engine internals and anything sensitive. Path traversal is blocked before any filesystem call.
+- Pull in extra context (optional). It can index the official Godot docs and embed your own code so the model has more to work with.
+- Use whatever model you want. Anthropic Claude is the default, but any OpenAI compatible endpoint works too (Ollama, Moonshot, LM Studio), and there is a mock provider for tests.
+- Watch mode. `forge watch` keeps the manifest current as you add, edit, or delete files.
+- Queue for API calls. Requests run through a rate limited queue so batch operations do not slam the API.
 
 ## Requirements
 
-| Requirement                                               | Version                                      |
-| --------------------------------------------------------- | -------------------------------------------- |
-| Node.js                                                   | ≥ 18.0.0                                     |
-| npm                                                       | ≥ 9.0.0                                      |
-| Godot                                                     | 4.x (project must exist before `forge init`) |
-| Anthropic API key **or** an OpenAI-compatible local model | —                                            |
+| Requirement | Version |
+| --- | --- |
+| Node.js | >= 18.0.0 |
+| npm | >= 9.0.0 |
+| Godot | 4.x (the project has to exist before `forge init`) |
+| Anthropic API key, or an OpenAI compatible local model | either one |
 
----
-
-## Installation
+## Install
 
 ```bash
-# Clone the repo
 git clone https://github.com/<your-username>/forge-cli.git
 cd forge-cli
 
-# Install dependencies
 npm install
-
-# Build
 npm run build
 
-# (Optional) Link globally so `forge` is available anywhere
+# optional: link globally so `forge` works anywhere
 npm link
 ```
 
----
+## Quick start
 
-## Quick Start
-
-### 1. Set your API key
+Set your API key:
 
 ```bash
-# Copy the example env file
 cp .env.example .env
-
-# Fill in your key
-# ANTHROPIC_API_KEY=sk-ant-api...
+# then fill in ANTHROPIC_API_KEY=sk-ant-api...
 ```
 
-### 2. Initialise Forge in your Godot project
+Point Forge at your Godot project:
 
 ```bash
 forge init --project /path/to/your/godot/project
 ```
 
-This creates a `forge.config.json` in your Godot project root.
+That writes a `forge.config.json` in the project root.
 
-### 3. Scan the project
+Scan it to build the manifest:
 
 ```bash
 forge scan --project /path/to/your/godot/project
 ```
 
-Builds the initial `forge.manifest.json` that tracks every GDScript and scene file.
+This creates `forge.manifest.json`, which tracks every GDScript and scene file.
 
-### 4. Generate code
+Generate some code:
 
 ```bash
 forge generate "Add a player character with 8-directional movement and a double-jump" \
   --project /path/to/your/godot/project
 ```
 
-Forge constructs a context-aware prompt from your manifest, calls the LLM, and writes the output files atomically.
+Forge builds a prompt from your manifest, calls the model, and writes the output files atomically.
 
-### 5. Watch for changes (optional)
+Watch for changes if you want the manifest kept live:
 
 ```bash
 forge watch --project /path/to/your/godot/project
 ```
 
----
-
-## Configuration (`forge.config.json`)
+## Config (`forge.config.json`)
 
 ```json
 {
@@ -115,7 +96,7 @@ forge watch --project /path/to/your/godot/project
 }
 ```
 
-### Using a local/alternative AI provider
+To use a local or alternative provider:
 
 ```json
 {
@@ -127,101 +108,81 @@ forge watch --project /path/to/your/godot/project
 }
 ```
 
-Supported `provider` values: `anthropic`, `openai-compatible`, `ollama`, `moonshot`.
+Valid `provider` values: `anthropic`, `openai-compatible`, `ollama`, `moonshot`.
 
----
+## Environment variables
 
-## Environment Variables
+| Variable | Description |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Anthropic key, required when the provider is `anthropic` |
+| `FORGE_API_KEY` | Alternative key name, used by the `--api-key` flag |
+| `FORGE_PROVIDER` | Override the provider at runtime |
+| `FORGE_BASE_URL` | Override the base URL at runtime |
+| `FORGE_MODEL` | Override the model at runtime |
+| `FORGE_MOCK_AI` | Set to `1` to skip real API calls, handy for tests |
 
-| Variable            | Description                                               |
-| ------------------- | --------------------------------------------------------- |
-| `ANTHROPIC_API_KEY` | Anthropic API key (required when provider is `anthropic`) |
-| `FORGE_API_KEY`     | Alternative key name used by the CLI flag `--api-key`     |
-| `FORGE_PROVIDER`    | Override the provider at runtime                          |
-| `FORGE_BASE_URL`    | Override the base URL at runtime                          |
-| `FORGE_MODEL`       | Override the model at runtime                             |
-| `FORGE_MOCK_AI`     | Set to `1` to skip real API calls (useful for tests)      |
-
----
-
-## Project Structure
+## Project layout
 
 ```
 src/
 ├── ai/
-│   ├── client.ts           # AIClient — wraps Anthropic + OpenAI-compatible SDKs
-│   ├── response-parser.ts  # Parses structured JSON from LLM responses
+│   ├── client.ts           # AIClient, wraps the Anthropic and OpenAI compatible SDKs
+│   ├── response-parser.ts  # parses structured JSON out of model responses
 │   └── prompts/
-│       ├── generator.ts    # System + user prompt builders for code generation
-│       └── reviewer.ts     # Prompt builders for AI-assisted code review
+│       ├── generator.ts    # system and user prompts for code generation
+│       └── reviewer.ts     # prompts for code review
 ├── cli/
 │   ├── index.ts            # Commander program entry point
 │   └── commands/
-│       └── init.ts         # `forge init` command
+│       └── init.ts         # the `forge init` command
 ├── core/
-│   ├── atomic-fs.ts        # Atomic file write helpers (write-then-rename)
-│   ├── config.ts           # Zod config schema + loader
-│   ├── errors.ts           # Typed error classes (AIError, FSError, etc.)
-│   ├── file-hash.ts        # xxHash-based file fingerprinting
-│   ├── project-discovery.ts# Walks up the directory tree to find forge.config.json
-│   ├── queue.ts            # Global p-queue instance for rate-limited AI requests
-│   ├── transaction.ts      # Transactional write orchestration with rollback
-│   └── types.ts            # Shared TypeScript interfaces and enums
+│   ├── atomic-fs.ts        # atomic writes (write to temp, then rename)
+│   ├── config.ts           # Zod config schema and loader
+│   ├── errors.ts           # typed error classes (AIError, FSError, and so on)
+│   ├── file-hash.ts        # file fingerprinting with xxHash
+│   ├── project-discovery.ts# walks up the tree to find forge.config.json
+│   ├── queue.ts            # the shared p-queue for rate limited requests
+│   ├── transaction.ts      # transactional writes with rollback
+│   └── types.ts            # shared TypeScript interfaces and enums
 ├── godot/
-│   ├── parser.ts           # GDScript AST-lite parser (functions, variables, signals)
-│   ├── reconciler.ts       # Diffs scanned files against the manifest
-│   ├── scanner.ts          # Globs the Godot project and hashes every file
-│   ├── scene-parser.ts     # Parses .tscn (Godot scene) files into structured data
-│   ├── validator.ts        # Validates generated code before writing
-│   ├── watcher.ts          # Chokidar-based file watcher that keeps the manifest live
-│   └── writer.ts           # FileWriter — path-validated atomic writes
+│   ├── parser.ts           # light GDScript parser (functions, variables, signals)
+│   ├── reconciler.ts       # diffs scanned files against the manifest
+│   ├── scanner.ts          # globs the project and hashes every file
+│   ├── scene-parser.ts     # parses .tscn scene files into structured data
+│   ├── validator.ts        # validates generated code before it gets written
+│   ├── watcher.ts          # file watcher (chokidar) that keeps the manifest live
+│   └── writer.ts           # FileWriter, does path checked atomic writes
 ├── manifest/
-│   ├── manager.ts          # ManifestManager — load, save, apply deltas
-│   └── migrations.ts       # Forward-only manifest schema migrations
+│   ├── manager.ts          # ManifestManager: load, save, apply deltas
+│   └── migrations.ts       # forward only manifest schema migrations
 ├── rag/
-│   ├── godot-docs.ts       # Fetches + chunks the Godot documentation
-│   ├── indexer.ts          # Embeds chunks and stores them for retrieval
-│   └── retriever.ts        # Semantic search over the embedded index
+│   ├── godot-docs.ts       # fetches and chunks the Godot docs
+│   ├── indexer.ts          # embeds chunks and stores them
+│   └── retriever.ts        # semantic search over the index
 └── security/
-    └── path-validator.ts   # Enforces allowedDirs / deniedDirs from config
+    └── path-validator.ts   # enforces allowedDirs and deniedDirs from config
 ```
-
----
 
 ## Development
 
 ```bash
-# Run tests (vitest)
-npm test
-
-# Run tests with coverage
-npm run test:coverage
-
-# Type-check
-npm run build
-
-# Lint
+npm test                # run tests (vitest)
+npm run test:coverage   # tests with coverage
+npm run build           # type check
 npm run lint
-
-# Format
 npm run format
 
-# Run the CLI in dev mode (tsx, no build needed)
+# run the CLI without building, via tsx
 npm run dev -- generate "your prompt here" --project ./my-godot-project
 ```
 
----
+## Security notes
 
-## Security
-
-- API keys are **never** logged or included in error output.
-- All file writes are validated against the configured `allowedDirs` / `deniedDirs` list before executing.
-- Path traversal attacks are blocked by `PathValidator` before any filesystem operation.
-- The `.env` file is gitignored; only `.env.example` (with empty values) is committed.
-
----
+- API keys are never logged or put into error output.
+- Every write is checked against `allowedDirs` and `deniedDirs` before it runs.
+- Path traversal is blocked by `PathValidator` before any filesystem operation.
+- `.env` is gitignored. Only `.env.example`, with empty values, is committed.
 
 ## License
 
-MIT — see [LICENSE](LICENSE) for details.
-Third-party licenses (Godot documentation used in the RAG system) are listed in [docs/LICENSES.md](docs/LICENSES.md).
+MIT. Third party licenses (the Godot docs used by the RAG system) are listed in [docs/LICENSES.md](docs/LICENSES.md).
