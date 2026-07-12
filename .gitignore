@@ -3,6 +3,11 @@ dist/
 .env
 forge/
 
+# AI assistant local files (never ship to GitHub)
+CLAUDE.md
+.claude/
+AGENTS.md
+
 # Windows shortcuts (personal local paths)
 *.lnk
 
